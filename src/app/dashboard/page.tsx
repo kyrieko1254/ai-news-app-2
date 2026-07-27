@@ -2,26 +2,38 @@ import { UserButton } from "@clerk/nextjs";
 import Link from "next/link";
 import { db } from "@/db";
 import { articles, categories, notionSaves } from "@/db/schema";
-import { desc, eq, count } from "drizzle-orm";
+import { desc, eq, count, and, or, ilike } from "drizzle-orm";
 import FetchButton from "./FetchButton";
 import SaveButton from "./SaveButton";
+import SearchBox from "./SearchBox";
 
 export const dynamic = "force-dynamic";
 
 const PAGE_SIZE = 9;
 
 interface Props {
-  searchParams: Promise<{ category?: string; page?: string }>;
+  searchParams: Promise<{ category?: string; page?: string; q?: string }>;
 }
 
 export default async function DashboardPage({ searchParams }: Props) {
-  const { category: selectedCategoryId, page: pageParam } = await searchParams;
+  const { category: selectedCategoryId, page: pageParam, q: keyword } = await searchParams;
   const currentPage = Math.max(1, parseInt(pageParam ?? "1", 10) || 1);
   const offset = (currentPage - 1) * PAGE_SIZE;
 
-  const whereClause = selectedCategoryId
-    ? eq(articles.categoryId, selectedCategoryId)
-    : undefined;
+  const conditions = [];
+  if (selectedCategoryId) {
+    conditions.push(eq(articles.categoryId, selectedCategoryId));
+  }
+  if (keyword) {
+    conditions.push(
+      or(
+        ilike(articles.translatedTitle, `%${keyword}%`),
+        ilike(articles.originalTitle, `%${keyword}%`),
+        ilike(articles.summary, `%${keyword}%`)
+      )
+    );
+  }
+  const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
 
   // 카테고리 목록, 기사(페이지), 전체 기사 수를 병렬 조회
   const [categoryList, articleList, [{ total }]] = await Promise.all([
@@ -59,6 +71,7 @@ export default async function DashboardPage({ searchParams }: Props) {
   function pageHref(page: number) {
     const params = new URLSearchParams();
     if (selectedCategoryId) params.set("category", selectedCategoryId);
+    if (keyword) params.set("q", keyword);
     if (page > 1) params.set("page", String(page));
     const qs = params.toString();
     return `/dashboard${qs ? `?${qs}` : ""}`;
@@ -77,10 +90,13 @@ export default async function DashboardPage({ searchParams }: Props) {
       </header>
 
       <main className="max-w-4xl mx-auto px-6 py-8">
+        {/* 키워드 검색 */}
+        <SearchBox />
+
         {/* 카테고리 바 */}
         <div className="flex items-center gap-2 flex-wrap mb-6">
           <Link
-            href="/dashboard"
+            href={keyword ? `/dashboard?q=${encodeURIComponent(keyword)}` : "/dashboard"}
             className={`px-4 py-1.5 rounded-full text-sm font-medium transition-colors ${
               !selectedCategoryId
                 ? "bg-zinc-900 text-white"
@@ -93,7 +109,7 @@ export default async function DashboardPage({ searchParams }: Props) {
           {categoryList.map((cat) => (
             <Link
               key={cat.id}
-              href={`/dashboard?category=${cat.id}`}
+              href={`/dashboard?category=${cat.id}${keyword ? `&q=${encodeURIComponent(keyword)}` : ""}`}
               className={`px-4 py-1.5 rounded-full text-sm font-medium transition-colors ${
                 selectedCategoryId === cat.id
                   ? "bg-zinc-900 text-white"
@@ -115,7 +131,9 @@ export default async function DashboardPage({ searchParams }: Props) {
 
         {articleList.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-24 text-center">
-            <p className="text-zinc-400 text-sm mb-4">아직 수집된 뉴스가 없습니다.</p>
+            <p className="text-zinc-400 text-sm mb-4">
+              {keyword ? `"${keyword}"에 대한 검색 결과가 없습니다.` : "아직 수집된 뉴스가 없습니다."}
+            </p>
           </div>
         ) : (
           <>
