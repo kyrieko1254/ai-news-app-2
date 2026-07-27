@@ -1,28 +1,28 @@
-import { UserButton } from "@clerk/nextjs";
-import Link from "next/link";
-import { db } from "@/db";
-import { articles, categories, notionSaves } from "@/db/schema";
-import { desc, eq, count, and, or, ilike } from "drizzle-orm";
-import FetchButton from "./FetchButton";
-import NewsCard from "./NewsCard";
-import SearchBox from "./SearchBox";
+import { UserButton } from '@clerk/nextjs'
+import Link from 'next/link'
+import { db } from '@/db'
+import { articles, categories, notionSaves } from '@/db/schema'
+import { desc, eq, count, and, or, ilike } from 'drizzle-orm'
+import FetchButton from './FetchButton'
+import NewsCard from './NewsCard'
+import SearchBox from './SearchBox'
 
-export const dynamic = "force-dynamic";
+export const dynamic = 'force-dynamic'
 
-const PAGE_SIZE = 9;
+const PAGE_SIZE = 9
 
 interface Props {
-  searchParams: Promise<{ category?: string; page?: string; q?: string }>;
+  searchParams: Promise<{ category?: string; page?: string; q?: string }>
 }
 
 export default async function DashboardPage({ searchParams }: Props) {
-  const { category: selectedCategoryId, page: pageParam, q: keyword } = await searchParams;
-  const currentPage = Math.max(1, parseInt(pageParam ?? "1", 10) || 1);
-  const offset = (currentPage - 1) * PAGE_SIZE;
+  const { category: selectedCategoryId, page: pageParam, q: keyword } = await searchParams
+  const currentPage = Math.max(1, parseInt(pageParam ?? '1', 10) || 1)
+  const offset = (currentPage - 1) * PAGE_SIZE
 
-  const conditions = [];
+  const conditions = []
   if (selectedCategoryId) {
-    conditions.push(eq(articles.categoryId, selectedCategoryId));
+    conditions.push(eq(articles.categoryId, selectedCategoryId))
   }
   if (keyword) {
     conditions.push(
@@ -31,12 +31,12 @@ export default async function DashboardPage({ searchParams }: Props) {
         ilike(articles.originalTitle, `%${keyword}%`),
         ilike(articles.summary, `%${keyword}%`)
       )
-    );
+    )
   }
-  const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
+  const whereClause = conditions.length > 0 ? and(...conditions) : undefined
 
-  // 카테고리 목록, 기사(페이지), 전체 기사 수를 병렬 조회
-  const [categoryList, articleList, [{ total }]] = await Promise.all([
+  // 카테고리 목록, 기사(페이지), 필터된 기사 수, 전체 기사 수를 병렬 조회
+  const [categoryList, articleList, [{ total }], [{ totalArticles }]] = await Promise.all([
     db.select().from(categories).orderBy(categories.name),
     db
       .select({
@@ -59,29 +59,32 @@ export default async function DashboardPage({ searchParams }: Props) {
       .orderBy(desc(articles.fetchedAt))
       .limit(PAGE_SIZE)
       .offset(offset),
-    db
-      .select({ total: count() })
-      .from(articles)
-      .where(whereClause),
-  ]);
+    db.select({ total: count() }).from(articles).where(whereClause),
+    db.select({ totalArticles: count() }).from(articles),
+  ])
 
-  const totalPages = Math.ceil(total / PAGE_SIZE);
+  const totalPages = Math.ceil(total / PAGE_SIZE)
 
   // 페이지 링크 생성 헬퍼
   function pageHref(page: number) {
-    const params = new URLSearchParams();
-    if (selectedCategoryId) params.set("category", selectedCategoryId);
-    if (keyword) params.set("q", keyword);
-    if (page > 1) params.set("page", String(page));
-    const qs = params.toString();
-    return `/dashboard${qs ? `?${qs}` : ""}`;
+    const params = new URLSearchParams()
+    if (selectedCategoryId) params.set('category', selectedCategoryId)
+    if (keyword) params.set('q', keyword)
+    if (page > 1) params.set('page', String(page))
+    const qs = params.toString()
+    return `/dashboard${qs ? `?${qs}` : ''}`
   }
 
   return (
     <div className="min-h-screen bg-zinc-50">
       <header className="bg-white border-b border-zinc-200">
         <div className="max-w-4xl mx-auto px-6 py-4 flex items-center justify-between">
-          <h1 className="text-xl font-semibold text-zinc-900">AI 뉴스 수집기</h1>
+          <div className="flex items-center gap-3">
+            <h1 className="text-xl font-semibold text-zinc-900">AI 뉴스 수집기</h1>
+            <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-zinc-100 text-zinc-600">
+              총 {totalArticles}개의 뉴스
+            </span>
+          </div>
           <div className="flex items-center gap-4">
             <FetchButton />
             <UserButton />
@@ -96,11 +99,11 @@ export default async function DashboardPage({ searchParams }: Props) {
         {/* 카테고리 바 */}
         <div className="flex items-center gap-2 flex-wrap mb-6">
           <Link
-            href={keyword ? `/dashboard?q=${encodeURIComponent(keyword)}` : "/dashboard"}
+            href={keyword ? `/dashboard?q=${encodeURIComponent(keyword)}` : '/dashboard'}
             className={`px-4 py-1.5 rounded-full text-sm font-medium transition-colors ${
               !selectedCategoryId
-                ? "bg-zinc-900 text-white"
-                : "bg-white border border-zinc-200 text-zinc-600 hover:bg-zinc-50"
+                ? 'bg-zinc-900 text-white'
+                : 'bg-white border border-zinc-200 text-zinc-600 hover:bg-zinc-50'
             }`}
           >
             전체
@@ -109,11 +112,11 @@ export default async function DashboardPage({ searchParams }: Props) {
           {categoryList.map((cat) => (
             <Link
               key={cat.id}
-              href={`/dashboard?category=${cat.id}${keyword ? `&q=${encodeURIComponent(keyword)}` : ""}`}
+              href={`/dashboard?category=${cat.id}${keyword ? `&q=${encodeURIComponent(keyword)}` : ''}`}
               className={`px-4 py-1.5 rounded-full text-sm font-medium transition-colors ${
                 selectedCategoryId === cat.id
-                  ? "bg-zinc-900 text-white"
-                  : "bg-white border border-zinc-200 text-zinc-600 hover:bg-zinc-50"
+                  ? 'bg-zinc-900 text-white'
+                  : 'bg-white border border-zinc-200 text-zinc-600 hover:bg-zinc-50'
               }`}
             >
               {cat.name}
@@ -132,7 +135,9 @@ export default async function DashboardPage({ searchParams }: Props) {
         {articleList.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-24 text-center">
             <p className="text-zinc-400 text-sm mb-4">
-              {keyword ? `"${keyword}"에 대한 검색 결과가 없습니다.` : "아직 수집된 뉴스가 없습니다."}
+              {keyword
+                ? `"${keyword}"에 대한 검색 결과가 없습니다.`
+                : '아직 수집된 뉴스가 없습니다.'}
             </p>
           </div>
         ) : (
@@ -140,16 +145,14 @@ export default async function DashboardPage({ searchParams }: Props) {
             {/* 뉴스 카드 그리드 */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
               {articleList.map((article) => {
-                const date = article.publishedAt ?? article.fetchedAt;
-                const dateStr = date.toLocaleDateString("ko-KR", {
-                  year: "numeric",
-                  month: "long",
-                  day: "numeric",
-                });
+                const date = article.publishedAt ?? article.fetchedAt
+                const dateStr = date.toLocaleDateString('ko-KR', {
+                  year: 'numeric',
+                  month: 'long',
+                  day: 'numeric',
+                })
 
-                return (
-                  <NewsCard key={article.id} article={article} dateStr={dateStr} />
-                );
+                return <NewsCard key={article.id} article={article} dateStr={dateStr} />
               })}
             </div>
 
@@ -165,7 +168,9 @@ export default async function DashboardPage({ searchParams }: Props) {
                     ←
                   </Link>
                 ) : (
-                  <span className="px-3 py-1.5 rounded-lg text-sm text-zinc-300 cursor-not-allowed">←</span>
+                  <span className="px-3 py-1.5 rounded-lg text-sm text-zinc-300 cursor-not-allowed">
+                    ←
+                  </span>
                 )}
 
                 {/* 페이지 번호 */}
@@ -175,8 +180,8 @@ export default async function DashboardPage({ searchParams }: Props) {
                     href={pageHref(page)}
                     className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
                       page === currentPage
-                        ? "bg-zinc-900 text-white"
-                        : "text-zinc-600 hover:bg-zinc-200"
+                        ? 'bg-zinc-900 text-white'
+                        : 'text-zinc-600 hover:bg-zinc-200'
                     }`}
                   >
                     {page}
@@ -192,7 +197,9 @@ export default async function DashboardPage({ searchParams }: Props) {
                     →
                   </Link>
                 ) : (
-                  <span className="px-3 py-1.5 rounded-lg text-sm text-zinc-300 cursor-not-allowed">→</span>
+                  <span className="px-3 py-1.5 rounded-lg text-sm text-zinc-300 cursor-not-allowed">
+                    →
+                  </span>
                 )}
               </div>
             )}
@@ -200,5 +207,5 @@ export default async function DashboardPage({ searchParams }: Props) {
         )}
       </main>
     </div>
-  );
+  )
 }
