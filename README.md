@@ -102,3 +102,7 @@ src/
 ```
 
 자세한 아키텍처와 코딩 컨벤션은 [`CLAUDE.md`](./CLAUDE.md), 제품 요구사항은 [`PRD.md`](./PRD.md)를 참고하세요.
+
+## 사용한 플러그인
+- Frontend Design: UI 디자인 품질 향상
+- commit-commands: 깃 워크플로우 자동화
