@@ -4,6 +4,7 @@ import { db } from '@/db'
 import { articles, categories, notionSaves } from '@/db/schema'
 import { desc, eq, count, and, or, ilike } from 'drizzle-orm'
 import FetchButton from './FetchButton'
+import Footer from './Footer'
 import NewsCard from './NewsCard'
 import SearchBox from './SearchBox'
 
@@ -76,7 +77,7 @@ export default async function DashboardPage({ searchParams }: Props) {
   }
 
   return (
-    <div className="min-h-screen bg-zinc-50">
+    <div className="min-h-screen bg-zinc-50 flex flex-col">
       <header className="bg-white border-b border-zinc-200">
         <div className="max-w-4xl mx-auto px-6 py-4 flex items-center justify-between">
           <div className="flex items-center gap-3">
@@ -92,7 +93,7 @@ export default async function DashboardPage({ searchParams }: Props) {
         </div>
       </header>
 
-      <main className="max-w-4xl mx-auto px-6 py-8">
+      <main className="flex-1 max-w-4xl mx-auto px-6 py-8 w-full">
         {/* 키워드 검색 */}
         <SearchBox />
 
@@ -206,6 +207,8 @@ export default async function DashboardPage({ searchParams }: Props) {
           </>
         )}
       </main>
+
+      <Footer />
     </div>
   )
 }
